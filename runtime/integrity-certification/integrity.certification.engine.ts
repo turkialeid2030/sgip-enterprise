@@ -60,8 +60,9 @@ export class IntegrityCertificationEngine {
     const fail = checks.filter(c=>c.status==="fail").length;
     const warn = checks.filter(c=>c.status==="warn").length;
     const overallScore = Math.round(checks.reduce((s,c)=>s+c.score,0)/checks.length);
-    const critical = checks.filter(c=>c.status==="fail"&&["data_integrity","tenant_isolation"].includes(c.category)).map(c=>c.name);
-    const status: CertificationStatus = fail>0&&critical.length>0?"failed":fail>0?"conditional":warn>2?"conditional":"certified";
+    const critical = checks.filter(c=>c.status==="fail"&&["data_integrity","tenant_isolation","recovery"].includes(c.category)).map(c=>c.name);
+    const recoveryPassed = checks.some(c=>c.category==="recovery"&&c.status==="pass");
+    const status: CertificationStatus = critical.length>0?"failed":fail>0||!recoveryPassed||warn>2?"conditional":"certified";
     const now = new Date().toISOString();
 
     const cert: ProductionCertificate = {
@@ -105,7 +106,9 @@ export class IntegrityCertificationEngine {
     const snap = getSnapshotEngine(this.tenantId);
     snap.takeSnapshot({ certCheck:"recovery_test" });
     const recovery = await snap.recoverFromLatestSnapshot();
-    return { id:uuidv4(), name:"Recovery Capability", category:"recovery", status:recovery.success?"pass":"warn", score:recovery.success&&recovery.integrityValid?100:50, details:`Recovery: ${recovery.summary}. Integrity: ${recovery.integrityValid}`, testedAt:new Date().toISOString() };
+    const simulated = recovery.success === true && recovery.integrityValid === true;
+    // The current stores are process-local. A successful replay is not cold-start recovery evidence.
+    return { id:uuidv4(), name:"Recovery Capability", category:"recovery", status:simulated?"warn":"fail", score:simulated?50:0, details:simulated?"Simulation completed; durable cold-start recovery has not been verified.":"Recovery simulation failed or integrity is invalid.", testedAt:new Date().toISOString() };
   }
 
   private async checkCorruptionGuards(): Promise<CertificationCheck> {
