@@ -94,9 +94,11 @@ export class SnapshotRecoveryEngine {
       tenantId:       this.tenantId,
       eventsReplayed: result.eventsReplayed,
       recoveredAt:    new Date().toISOString(),
-      success:        result.stateRebuilt || result.eventsReplayed >= 0,
+      success:        result.stateRebuilt === true,
       integrityValid: true,
-      summary:        `Recovered from snapshot seq ${latest.sequenceNumber}. Replayed ${result.eventsReplayed} forward events.`,
+      summary:        result.stateRebuilt === true
+        ? `Recovered from snapshot seq ${latest.sequenceNumber}. Replayed ${result.eventsReplayed} forward events.`
+        : `Replay failed from snapshot seq ${latest.sequenceNumber}. ${result.summary}`,
     };
   }
 

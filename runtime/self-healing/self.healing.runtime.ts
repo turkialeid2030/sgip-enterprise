@@ -111,7 +111,10 @@ export class SelfHealingRuntime {
     try {
       if (action === "replay_from_snapshot") {
         const snapEngine = getSnapshotEngine(this.tenantId);
-        await snapEngine.recoverFromLatestSnapshot();
+        const recovery = await snapEngine.recoverFromLatestSnapshot();
+        if (recovery.success !== true || recovery.integrityValid !== true) {
+          throw new Error("Snapshot recovery did not complete with valid integrity");
+        }
       } else if (action === "degraded_mode") {
         // Mark component as degraded — continue with reduced functionality
         healing.details += " — switching to degraded mode";
